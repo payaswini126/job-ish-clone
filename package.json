@@ -2,6 +2,7 @@
   "name": "job-ish-clone",
   "version": "1.0.0",
   "private": true,
+  "type": "module",
   "description": "Hire-ish: an educational clone of job-ish, a job-search tracker (kanban pipeline, follow-up nudges and insights)",
   "workspaces": [
     "server",

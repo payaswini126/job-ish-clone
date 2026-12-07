@@ -40,7 +40,7 @@ No sign-up: every browser gets its own private demo workspace pre-filled with 16
 | Server | Node.js, Express 4 (default-exported for Vercel), Zod validation |
 | Data | SQLite via better-sqlite3 (`/tmp` on Vercel, seeded per workspace) |
 | Tests | Vitest + Supertest (API + insight logic) |
-| Deploy | Vercel Services (client at `/`, Express API at `/api`) |
+| Deploy | Vercel: static client at `/`, Express as one Vercel Function (`api/index.ts`) at `/api/*` |
 
 ## API
 All routes take an optional `x-workspace` header (the client generates one per browser; defaults to `demo`). A new
@@ -72,9 +72,9 @@ Env vars (all optional): `PORT` (API port, default 4100), `WEB_PORT` (Vite port,
 
 ## Deploy on Vercel
 1. Import `payaswini126/job-ish-clone` in Vercel and name the project **job-ish-clone**.
-2. Framework preset: leave it as detected (**Services** is configured in `vercel.json`). Root directory: `./`.
-3. No environment variables are needed.
-4. Deploy. The client is served at `/` and the Express API at `/api/*`.
+2. **Framework Preset:** Other (or whatever Vercel shows; `vercel.json` sets `"framework": null`). **Root Directory:** `./` (leave it empty; do not pick `client` or `server`). Leave the build, output and install overrides off.
+3. **Environment variables:** none are required.
+4. Deploy. `vercel.json` installs with `npm install`, builds only the client (`npm run build`) and serves `client/dist`. The Express app runs as one Vercel Function, `api/index.ts`, which imports `server/src/app.ts`. `/api/*` is rewritten to that function (Express still sees the `/api/...` path), and every other path falls back to `index.html`.
 
 Note: on Vercel the SQLite file lives in `/tmp`, so demo data is ephemeral and re-seeded per server instance. That's fine for
 a demo; a real deployment would swap in a hosted database (e.g. Postgres).
