@@ -1,6 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 
+/** View-transition promises reject when a transition is skipped (e.g. the viewport resizes); that is harmless. */
+const quiet = (t: unknown) => { const v = t as { ready?: Promise<unknown>; finished?: Promise<unknown>; updateCallbackDone?: Promise<unknown> } | undefined; v?.ready?.catch(() => {}); v?.finished?.catch(() => {}); v?.updateCallbackDone?.catch(() => {}); };
+
 export const prefersReducedMotion = () =>
   typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -8,7 +11,7 @@ export const prefersReducedMotion = () =>
 export function withTransition(update: () => void) {
   const doc = document as Document & { startViewTransition?: (cb: () => void) => unknown };
   if (!doc.startViewTransition || prefersReducedMotion()) return update();
-  doc.startViewTransition(() => flushSync(update));
+  quiet(doc.startViewTransition(() => flushSync(update)));
 }
 
 /** Adds `.in` to elements with [data-reveal] when they scroll into view. */

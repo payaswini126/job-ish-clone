@@ -1,4 +1,5 @@
 import type Database from 'better-sqlite3';
+import { newId } from './ids.js';
 
 export const STAGES = ['wishlist', 'applied', 'interview', 'offer', 'rejected'] as const;
 export type Stage = (typeof STAGES)[number];
@@ -42,12 +43,14 @@ const APPS: SeedApp[] = [
 
 export function seedWorkspace(db: Database.Database, workspace: string, now = Date.now()): void {
   const insApp = db.prepare(`INSERT INTO applications
-    (workspace, company, role, location, salary, url, contact, stage, priority, position, applied_at, last_activity_at, notes, created_at)
-    VALUES (@workspace, @company, @role, @location, @salary, '', @contact, @stage, @priority, @position, @applied_at, @last_activity_at, @notes, @created_at)`);
-  const insEvt = db.prepare('INSERT INTO events (workspace, application_id, kind, stage, body, at) VALUES (?, ?, ?, ?, ?, ?)');
+    (id, workspace, company, role, location, salary, url, contact, stage, priority, position, applied_at, last_activity_at, notes, created_at)
+    VALUES (@id, @workspace, @company, @role, @location, @salary, '', @contact, @stage, @priority, @position, @applied_at, @last_activity_at, @notes, @created_at)`);
+  const insEvtRaw = db.prepare('INSERT INTO events (id, workspace, application_id, kind, stage, body, at) VALUES (?, ?, ?, ?, ?, ?, ?)');
+  const insEvt = { run: (...a: unknown[]) => insEvtRaw.run(newId(), ...a) };
   APPS.forEach((a, i) => {
     const created = ago(Math.max(a.appliedDaysAgo ?? a.lastDaysAgo, a.lastDaysAgo) + 1, now);
     const info = insApp.run({
+      id: newId(),
       workspace,
       company: a.company,
       role: a.role,

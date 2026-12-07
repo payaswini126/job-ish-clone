@@ -1,3 +1,4 @@
+import { syncFetch } from './wsync';
 export type Stage = 'wishlist' | 'applied' | 'interview' | 'offer' | 'rejected';
 
 export interface Application {
@@ -66,7 +67,7 @@ function workspaceId(): string {
 }
 
 async function call<T>(path: string, init: RequestInit = {}): Promise<T> {
-  const res = await fetch(`/api${path}`, {
+  const res = await syncFetch(`/api${path}`, {
     ...init,
     headers: { 'content-type': 'application/json', 'x-workspace': workspaceId(), ...(init.headers ?? {}) },
   });

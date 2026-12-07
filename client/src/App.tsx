@@ -25,7 +25,7 @@ export default function App() {
     };
   }, []);
 
-  useEffect(() => window.scrollTo(0, 0), [pathname]);
+  useEffect(() => { window.scrollTo(0, 0); }, [pathname]);
 
   return (
     <>

@@ -1,7 +1,8 @@
 import cors from 'cors';
 import express, { type NextFunction, type Request, type Response } from 'express';
 import { z } from 'zod';
-import { ensureWorkspace, getDb, resetWorkspace } from './db.js';
+import { ensureWorkspace, getDb, newId, resetWorkspace } from './db.js';
+import { createSync, type SyncDb } from './wsync.js';
 import { followUps, stats, type AppRow, type EventRow } from './insights.js';
 import { STAGES } from './seed.js';
 
@@ -29,6 +30,16 @@ export function createApp() {
   const app = express();
   app.disable('x-powered-by');
   app.use(cors());
+  // Keeps each visitor's workspace consistent across serverless instances (see wsync.ts).
+  app.use(createSync({
+    db: () => getDb() as unknown as SyncDb,
+    wsOf: (req) => String(req.header('x-workspace') ?? 'demo').toLowerCase(),
+    tables: [
+      { name: 'workspaces', where: 'id = ?' },
+      { name: 'applications', where: 'workspace = ?' },
+      { name: 'events', where: 'workspace = ?' },
+    ],
+  }).middleware);
   app.use(express.json({ limit: '50kb' }));
 
   app.get('/api/health', (_req, res) => {
@@ -50,7 +61,7 @@ export function createApp() {
   const one = (ws: string, id: number) =>
     getDb().prepare('SELECT * FROM applications WHERE workspace = ? AND id = ?').get(ws, id) as AppRow | undefined;
   const log = (ws: string, id: number, kind: string, stage: string | null, body: string) =>
-    getDb().prepare('INSERT INTO events (workspace, application_id, kind, stage, body, at) VALUES (?, ?, ?, ?, ?, ?)').run(ws, id, kind, stage, body, new Date().toISOString());
+    getDb().prepare('INSERT INTO events (id, workspace, application_id, kind, stage, body, at) VALUES (?, ?, ?, ?, ?, ?, ?)').run(newId(), ws, id, kind, stage, body, new Date().toISOString());
   const idParam = (req: Request) => Number.parseInt(req.params.id, 10);
 
   app.get('/api/applications', (req, res) => res.json(all(req.ws)));
@@ -62,9 +73,9 @@ export function createApp() {
     const now = new Date().toISOString();
     const pos = (getDb().prepare('SELECT COALESCE(MIN(position), 0) - 1 AS p FROM applications WHERE workspace = ? AND stage = ?').get(req.ws, a.stage) as { p: number }).p;
     const info = getDb()
-      .prepare(`INSERT INTO applications (workspace, company, role, location, salary, url, contact, stage, priority, position, applied_at, last_activity_at, notes, created_at)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
-      .run(req.ws, a.company, a.role, a.location, a.salary, a.url, a.contact, a.stage, a.priority, pos, a.stage === 'wishlist' ? null : now, now, a.notes, now);
+      .prepare(`INSERT INTO applications (id, workspace, company, role, location, salary, url, contact, stage, priority, position, applied_at, last_activity_at, notes, created_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
+      .run(newId(), req.ws, a.company, a.role, a.location, a.salary, a.url, a.contact, a.stage, a.priority, pos, a.stage === 'wishlist' ? null : now, now, a.notes, now);
     const id = Number(info.lastInsertRowid);
     log(req.ws, id, 'created', a.stage, `Added to ${a.stage}`);
     res.status(201).json(one(req.ws, id));

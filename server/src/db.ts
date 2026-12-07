@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import Database from 'better-sqlite3';
 import { seedWorkspace } from './seed.js';
+export { newId } from './ids.js';
 
 export type DB = Database.Database;
 
@@ -51,6 +52,7 @@ CREATE INDEX IF NOT EXISTS idx_events_app ON events(application_id);
 `;
 
 let db: DB | null = null;
+
 
 export function getDb(): DB {
   if (db) return db;
